@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tidsgjetteren – 23 sekunder</title>
+
+<style>
+  body {
+    margin:0;
+    background:#000;
+    color:#fff;
+    font-family:monospace;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    height:100vh;
+    flex-direction:column;
+    overflow:hidden;
+    cursor:none;
+  }
+
+  h1 {
+    font-size:6rem;
+    margin:0;
+  }
+
+  #info {
+    opacity:0.4;
+    margin-top:1rem;
+  }
+
+  #result {
+    margin-top:2rem;
+    font-size:2rem;
+  }
+
+  #leaderboard-box {
+    position:absolute;
+    top:5vh;
+    right:5vw;
+    text-align:right;
+  }
+
+  #leaderboard-box h3 {
+    opacity:0.4;
+    font-size:0.9rem;
+    letter-spacing:0.2em;
+  }
+
+  #leaderboard {
+    list-style:none;
+    padding:0;
+    margin-top:0.5rem;
+    font-size:0.9rem;
+  }
+</style>
+</head>
+<body>
+
+<h1>23s</h1>
+<div id="info">trykk space for å starte</div>
+<div id="result"></div>
+
+<div id="leaderboard-box">
+  <h3>TOP 10</h3>
+  <ol id="leaderboard"></ol>
+</div>
+
+<script>
+const TARGET = 23;
+let state = "idle";
+let startTime = null;
+
+const infoEl = document.getElementById("info");
+const resultEl = document.getElementById("result");
+const leaderboardEl = document.getElementById("leaderboard");
+
+function formatTime(ms) {
+  return (ms / 1000).toFixed(2);
+}
+
+function start() {
+  state = "counting";
+  startTime = Date.now();
+  resultEl.textContent = "";
+  infoEl.textContent = "trykk space for å stoppe";
+}
+
+function stop() {
+  const elapsed = Date.now() - startTime;
+  const seconds = elapsed / 1000;
+  const diff = Math.abs(seconds - TARGET);
+
+  resultEl.textContent =
+    seconds.toFixed(2) + "s (" + diff.toFixed(2) + "s fra 23.00)";
+
+  state = "done";
+  infoEl.textContent = "trykk space for ny runde";
+
+  saveScore(diff);
+}
+
+async function saveScore(diff) {
+  let name = prompt("Navn:");
+  if (!name) name = "Anonym";
+
+  await fetch("https://alfabetspillet-server.onrender.com/scores/time23", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name, diff })
+  });
+
+  loadScores();
+}
+
+async function loadScores() {
+  const res = await fetch("https://alfabetspillet-server.onrender.com/scores/time23");
+  const scores = await res.json();
+
+  leaderboardEl.innerHTML = "";
+
+  scores.forEach((s, i) => {
+    const li = document.createElement("li");
+    li.textContent =
+      (i + 1) + ". " + s.name + " — " + s.diff.toFixed(2) + "s";
+    leaderboardEl.appendChild(li);
+  });
+}
+
+document.addEventListener("keydown", e => {
+  if (e.code !== "Space") return;
+  e.preventDefault();
+
+  if (state === "idle" || state === "done") start();
+  else if (state === "counting") stop();
+});
+
+loadScores();
+</script>
+
+</body>
+</html>
