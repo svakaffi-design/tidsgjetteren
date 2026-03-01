@@ -3,57 +3,55 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Tidsgjetteren – 23 sekunder</title>
+<title>23 sekunder</title>
 
 <style>
-  body {
-    margin:0;
-    background:#000;
-    color:#fff;
-    font-family:monospace;
-    display:flex;
-    align-items:center;
-    justify-content:center;
-    height:100vh;
-    flex-direction:column;
-    overflow:hidden;
-    cursor:none;
-  }
+body {
+  margin:0;
+  background:black;
+  color:white;
+  font-family:monospace;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  height:100vh;
+}
 
-  h1 {
-    font-size:6rem;
-    margin:0;
-  }
+h1 {
+  font-size:6rem;
+  margin:0;
+}
 
-  #info {
-    opacity:0.4;
-    margin-top:1rem;
-  }
+#info {
+  margin-top:1rem;
+  opacity:0.5;
+}
 
-  #result {
-    margin-top:2rem;
-    font-size:2rem;
-  }
+#result {
+  margin-top:2rem;
+  font-size:2rem;
+}
 
-  #leaderboard-box {
-    position:absolute;
-    top:5vh;
-    right:5vw;
-    text-align:right;
-  }
+#leaderboardBox {
+  position:absolute;
+  right:40px;
+  top:40px;
+  text-align:right;
+}
 
-  #leaderboard-box h3 {
-    opacity:0.4;
-    font-size:0.9rem;
-    letter-spacing:0.2em;
-  }
+#leaderboardBox h3 {
+  margin:0;
+  opacity:0.4;
+  font-size:1rem;
+}
 
-  #leaderboard {
-    list-style:none;
-    padding:0;
-    margin-top:0.5rem;
-    font-size:0.9rem;
-  }
+#leaderboard {
+  list-style:none;
+  padding:0;
+  margin-top:10px;
+  font-size:0.9rem;
+}
 </style>
 </head>
 <body>
@@ -62,7 +60,7 @@
 <div id="info">trykk space for å starte</div>
 <div id="result"></div>
 
-<div id="leaderboard-box">
+<div id="leaderboardBox">
   <h3>TOP 10</h3>
   <ol id="leaderboard"></ol>
 </div>
@@ -70,30 +68,25 @@
 <script>
 const TARGET = 23;
 let state = "idle";
-let startTime = null;
+let startTime;
 
 const infoEl = document.getElementById("info");
 const resultEl = document.getElementById("result");
 const leaderboardEl = document.getElementById("leaderboard");
 
-function formatTime(ms) {
-  return (ms / 1000).toFixed(2);
-}
-
 function start() {
-  state = "counting";
+  state = "running";
   startTime = Date.now();
   resultEl.textContent = "";
   infoEl.textContent = "trykk space for å stoppe";
 }
 
 function stop() {
-  const elapsed = Date.now() - startTime;
-  const seconds = elapsed / 1000;
-  const diff = Math.abs(seconds - TARGET);
+  const elapsed = (Date.now() - startTime) / 1000;
+  const diff = Math.abs(elapsed - TARGET);
 
   resultEl.textContent =
-    seconds.toFixed(2) + "s (" + diff.toFixed(2) + "s fra 23.00)";
+    elapsed.toFixed(2) + "s (" + diff.toFixed(2) + "s fra 23.00)";
 
   state = "done";
   infoEl.textContent = "trykk space for ny runde";
@@ -105,27 +98,36 @@ async function saveScore(diff) {
   let name = prompt("Navn:");
   if (!name) name = "Anonym";
 
-  await fetch("https://alfabetspillet-server.onrender.com/scores/time23", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ name, diff })
-  });
+  try {
+    await fetch("https://alfabetspillet-server.onrender.com/scores/time23", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name, diff })
+    });
 
-  loadScores();
+    loadScores();
+  } catch (err) {
+    console.log("Kunne ikke lagre score", err);
+  }
 }
 
 async function loadScores() {
-  const res = await fetch("https://alfabetspillet-server.onrender.com/scores/time23");
-  const scores = await res.json();
+  try {
+    const res = await fetch("https://alfabetspillet-server.onrender.com/scores/time23");
+    const scores = await res.json();
 
-  leaderboardEl.innerHTML = "";
+    leaderboardEl.innerHTML = "";
 
-  scores.forEach((s, i) => {
-    const li = document.createElement("li");
-    li.textContent =
-      (i + 1) + ". " + s.name + " — " + s.diff.toFixed(2) + "s";
-    leaderboardEl.appendChild(li);
-  });
+    scores.forEach((s, i) => {
+      const li = document.createElement("li");
+      li.textContent =
+        (i + 1) + ". " + s.name + " — " + s.diff.toFixed(2) + "s";
+      leaderboardEl.appendChild(li);
+    });
+
+  } catch (err) {
+    console.log("Server ikke våken ennå");
+  }
 }
 
 document.addEventListener("keydown", e => {
@@ -133,7 +135,7 @@ document.addEventListener("keydown", e => {
   e.preventDefault();
 
   if (state === "idle" || state === "done") start();
-  else if (state === "counting") stop();
+  else if (state === "running") stop();
 });
 
 loadScores();
